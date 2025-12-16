@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>자연어 기반 동적 데이터 시각화</title>
+  <style>
+    :root {
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --primary: #2f54eb;
+      --text: #1f2430;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--primary);
+    }
+
+    .badge {
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(47, 84, 235, 0.08);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 24px auto 32px;
+      padding: 0 16px 120px;
+    }
+
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+    }
+
+    .history {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .entry {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      background: #fff;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .entry h3 {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+    }
+
+    .entry small {
+      color: var(--muted);
+    }
+
+    .question {
+      grid-column: span 2;
+      padding: 10px 12px;
+      background: #f2f4ff;
+      border-radius: 10px;
+      border: 1px dashed #d6dcff;
+    }
+
+    .meta {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .attachments {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .attachments ul {
+      margin: 6px 0 0;
+      padding-left: 16px;
+    }
+
+    .chart {
+      width: 100%;
+      min-height: 220px;
+    }
+
+    .toolbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.06);
+      padding: 16px;
+    }
+
+    form {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 200px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 90px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 15px;
+      resize: vertical;
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+
+    button:active { transform: translateY(0); box-shadow: none; }
+
+    .helper {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    .metric-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 20px;
+      border-radius: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+    }
+
+    .metric-card h4 { margin: 0; font-size: 26px; color: var(--primary); }
+
+    .metric-card span { color: var(--muted); font-size: 13px; }
+
+    .chip {
+      display: inline-flex;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(47, 84, 235, 0.1);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 820px) {
+      .entry { grid-template-columns: 1fr; }
+      form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Gemini 3.0 자연어 데이터 시각화</div>
+    <div class="badge">AI-augmented · On-browser</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2 style="margin-top:0">대화 기록</h2>
+      <div id="history" class="history">
+        <p style="color:var(--muted); margin:0">아직 대화가 없습니다. 질문을 입력해보세요.</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="toolbar">
+    <form id="chat-form">
+      <div>
+        <textarea id="question" placeholder="예: 최근 6개월 매출 추이를 꺾은선으로 보여줘"></textarea>
+        <div class="helper">키워드 기반 자동 차트 선택 · 첨부 파일 포함 가능</div>
+      </div>
+      <div>
+        <input id="attachment" type="file" multiple style="display:block; margin-bottom:8px;" />
+        <button type="submit">의도 분석 & 시각화</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const historyEl = document.getElementById('history');
+    const form = document.getElementById('chat-form');
+    const questionInput = document.getElementById('question');
+    const attachmentInput = document.getElementById('attachment');
+
+    const KEYWORDS = {
+      line: ['추이', 'trend', '꺾은선', '시간', '라인', 'increase', '감소'],
+      pie: ['비율', '파이', '점유', '퍼센트', 'percent'],
+      bar: ['비교', '막대', '상위', '분포', '바', '대비'],
+      metric: ['총합', '합계', 'metric', '한눈', '요약']
+    };
+
+    const CONTEXT = {
+      revenue: ['매출', '매상', '수익', 'GMV'],
+      visitors: ['방문자', '트래픽', '세션', 'UV', 'PV'],
+      gitlab: ['gitlab', 'mr', 'merge request', '머지', '병합']
+    };
+
+    function seededRandom(seed) {
+      let value = 0;
+      for (let i = 0; i < seed.length; i++) value = (value * 31 + seed.charCodeAt(i)) >>> 0;
+      return () => {
+        value = (value * 1664525 + 1013904223) % 4294967296;
+        return value / 4294967296;
+      };
+    }
+
+    function detectChartType(question) {
+      const q = question.toLowerCase();
+      const hit = (list) => list.some((k) => q.includes(k));
+      if (hit(KEYWORDS.pie)) return 'pie';
+      if (hit(KEYWORDS.bar)) return 'bar';
+      if (hit(KEYWORDS.metric)) return 'metric';
+      if (hit(KEYWORDS.line)) return 'line';
+      return 'line';
+    }
+
+    function detectContext(question) {
+      const q = question.toLowerCase();
+      const match = (list) => list.some((k) => q.includes(k.toLowerCase()));
+      if (match(CONTEXT.revenue)) return 'revenue';
+      if (match(CONTEXT.visitors)) return 'visitors';
+      if (match(CONTEXT.gitlab)) return 'gitlab';
+      return 'generic';
+    }
+
+    function generateData(question, type) {
+      const ctx = detectContext(question);
+      const random = seededRandom(question + type + ctx);
+      const base = Math.floor(random() * 500) + 200;
+
+      if (type === 'metric') {
+        return { title: ctx === 'gitlab' ? 'Merge Requests' : ctx === 'visitors' ? '방문자' : '매출', value: Math.floor(base * 7 + random() * 1000) };
+      }
+
+      if (type === 'pie') {
+        const labels = ['A', 'B', 'C', 'D'];
+        const values = labels.map(() => Math.floor(random() * 40) + 10);
+        return labels.map((label, idx) => ({ label, value: values[idx] }));
+      }
+
+      const points = Array.from({ length: 6 }, (_, i) => {
+        const label = ctx === 'gitlab' ? `MR-${i + 1}` : `${i + 1}월`;
+        const value = ctx === 'visitors' ? Math.floor(base + random() * 800) : Math.floor(base + random() * 1200);
+        return { label, value };
+      });
+
+      if (ctx === 'gitlab') {
+        return points.map((p, i) => ({ ...p, value: Math.floor(30 + random() * 50), approvals: Math.floor(random() * 5) + 1 }));
+      }
+
+      return points;
+    }
+
+    function createSVG(width = 460, height = 220) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.setAttribute('class', 'chart');
+      return { svg, width, height };
+    }
+
+    function renderLineChart(data) {
+      const { svg, width, height } = createSVG();
+      const padding = 32;
+      const max = Math.max(...data.map((d) => d.value)) * 1.1;
+      const stepX = (width - padding * 2) / (data.length - 1);
+
+      const points = data.map((d, i) => {
+        const x = padding + i * stepX;
+        const y = height - padding - (d.value / max) * (height - padding * 2);
+        return { x, y };
+      });
+
+      const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const gradientId = `grad-${Math.random().toString(36).slice(2, 7)}`;
+
+      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      const grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+      grad.setAttribute('id', gradientId);
+      grad.setAttribute('x1', '0'); grad.setAttribute('x2', '0');
+      grad.setAttribute('y1', '0'); grad.setAttribute('y2', '1');
+
+      const stop1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      stop1.setAttribute('offset', '0%'); stop1.setAttribute('stop-color', 'rgba(47,84,235,0.3)');
+      const stop2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      stop2.setAttribute('offset', '100%'); stop2.setAttribute('stop-color', 'rgba(47,84,235,0)');
+      grad.append(stop1, stop2);
+      defs.appendChild(grad);
+
+      const area = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const areaPath = `${path} L ${padding + (data.length - 1) * stepX} ${height - padding} L ${padding} ${height - padding} Z`;
+      area.setAttribute('d', areaPath);
+      area.setAttribute('fill', `url(#${gradientId})`);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', path);
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', 'var(--primary)');
+      line.setAttribute('stroke-width', '3');
+
+      svg.append(defs, area, line);
+
+      points.forEach((p, i) => {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', p.x);
+        circle.setAttribute('cy', p.y);
+        circle.setAttribute('r', '4');
+        circle.setAttribute('fill', '#fff');
+        circle.setAttribute('stroke', 'var(--primary)');
+        circle.setAttribute('stroke-width', '2');
+
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.textContent = data[i].label;
+        label.setAttribute('x', p.x);
+        label.setAttribute('y', height - 8);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', '#6b7280');
+        label.setAttribute('font-size', '12');
+
+        svg.append(circle, label);
+      });
+
+      return svg;
+    }
+
+    function renderBarChart(data) {
+      const { svg, width, height } = createSVG();
+      const padding = 40;
+      const max = Math.max(...data.map((d) => d.value)) * 1.1;
+      const barWidth = (width - padding * 2) / data.length - 12;
+
+      data.forEach((d, i) => {
+        const x = padding + i * (barWidth + 12);
+        const barHeight = (d.value / max) * (height - padding * 2);
+        const y = height - padding - barHeight;
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', barWidth);
+        rect.setAttribute('height', barHeight);
+        rect.setAttribute('rx', '6');
+        rect.setAttribute('fill', 'rgba(47,84,235,0.7)');
+
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.textContent = d.label;
+        label.setAttribute('x', x + barWidth / 2);
+        label.setAttribute('y', height - 10);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', '#6b7280');
+        label.setAttribute('font-size', '12');
+
+        const value = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        value.textContent = d.value;
+        value.setAttribute('x', x + barWidth / 2);
+        value.setAttribute('y', y - 6);
+        value.setAttribute('text-anchor', 'middle');
+        value.setAttribute('fill', '#374151');
+        value.setAttribute('font-size', '12');
+
+        svg.append(rect, label, value);
+      });
+
+      return svg;
+    }
+
+    function renderPieChart(data) {
+      const { svg, width, height } = createSVG();
+      const radius = Math.min(width, height) / 3.2;
+      const cx = width / 2;
+      const cy = height / 2;
+      const total = data.reduce((s, d) => s + d.value, 0);
+      let startAngle = -Math.PI / 2;
+
+      data.forEach((d) => {
+        const angle = (d.value / total) * Math.PI * 2;
+        const endAngle = startAngle + angle;
+
+        const x1 = cx + radius * Math.cos(startAngle);
+        const y1 = cy + radius * Math.sin(startAngle);
+        const x2 = cx + radius * Math.cos(endAngle);
+        const y2 = cy + radius * Math.sin(endAngle);
+        const largeArc = angle > Math.PI ? 1 : 0;
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const dPath = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+        path.setAttribute('d', dPath);
+        path.setAttribute('fill', randomColor(d.label));
+        path.setAttribute('stroke', '#fff');
+        path.setAttribute('stroke-width', '1');
+        svg.appendChild(path);
+
+        const midAngle = startAngle + angle / 2;
+        const lx = cx + (radius + 18) * Math.cos(midAngle);
+        const ly = cy + (radius + 18) * Math.sin(midAngle);
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.textContent = `${d.label} (${Math.round((d.value / total) * 100)}%)`;
+        label.setAttribute('x', lx);
+        label.setAttribute('y', ly);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', '#374151');
+        label.setAttribute('font-size', '12');
+        svg.appendChild(label);
+
+        startAngle = endAngle;
+      });
+
+      return svg;
+    }
+
+    function randomColor(label) {
+      const random = seededRandom(label);
+      const r = Math.floor(100 + random() * 155);
+      const g = Math.floor(120 + random() * 135);
+      const b = Math.floor(160 + random() * 95);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function renderMetricCard(metric) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'metric-card';
+      const title = document.createElement('span');
+      title.textContent = `${metric.title} (Gemini 3.0 Simulated)`;
+      const value = document.createElement('h4');
+      value.textContent = metric.value.toLocaleString();
+      const sub = document.createElement('span');
+      sub.textContent = '의도 기반 자동 생성 지표';
+      wrapper.append(title, value, sub);
+      return wrapper;
+    }
+
+    function renderChart(type, data) {
+      if (type === 'line') return renderLineChart(data);
+      if (type === 'bar') return renderBarChart(data);
+      if (type === 'pie') return renderPieChart(data);
+      return renderMetricCard(data);
+    }
+
+    function describeContext(question) {
+      const chartType = detectChartType(question);
+      const context = detectContext(question);
+      const intent = [
+        `차트 타입 · ${chartType.toUpperCase()}`,
+        `컨텍스트 · ${context}`,
+        '모델 · Gemini 3.0 (on-browser 시뮬레이션)'
+      ];
+      return intent.join(' · ');
+    }
+
+    function formatAttachments(fileList) {
+      if (!fileList || !fileList.length) return null;
+      return Array.from(fileList).map((f) => `${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
+    }
+
+    function createEntry(question, chartType, data, attachments) {
+      const entry = document.createElement('div');
+      entry.className = 'entry';
+
+      const q = document.createElement('div');
+      q.className = 'question';
+      q.innerHTML = `<strong>질문</strong><div style="margin-top:6px">${question || '질문이 없습니다.'}</div>`;
+      entry.appendChild(q);
+
+      const meta = document.createElement('div');
+      meta.innerHTML = `<div class="meta"><span class="chip">${chartType.toUpperCase()}</span><span>${describeContext(question)}</span></div>`;
+      if (attachments && attachments.length) {
+        const att = document.createElement('div');
+        att.className = 'attachments';
+        att.innerHTML = '<strong>첨부 파일</strong>';
+        const ul = document.createElement('ul');
+        attachments.forEach((a) => {
+          const li = document.createElement('li');
+          li.textContent = a;
+          ul.appendChild(li);
+        });
+        att.appendChild(ul);
+        meta.appendChild(att);
+      }
+      entry.appendChild(meta);
+
+      const chartBox = document.createElement('div');
+      chartBox.appendChild(renderChart(chartType, data));
+      entry.appendChild(chartBox);
+
+      const desc = document.createElement('div');
+      desc.innerHTML = `<small>생성된 데이터: ${JSON.stringify(data)}</small>`;
+      entry.appendChild(desc);
+
+      return entry;
+    }
+
+    function appendHistory(entry) {
+      if (historyEl.firstElementChild && historyEl.firstElementChild.tagName === 'P') {
+        historyEl.innerHTML = '';
+      }
+      historyEl.prepend(entry);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const question = questionInput.value.trim() || '매출 추이를 보여줘';
+      const chartType = detectChartType(question);
+      const data = generateData(question, chartType);
+      const attachments = formatAttachments(attachmentInput.files);
+
+      const entry = createEntry(question, chartType, data, attachments);
+      appendHistory(entry);
+
+      questionInput.value = '';
+      attachmentInput.value = '';
+    });
+  </script>
+</body>
+</html>
